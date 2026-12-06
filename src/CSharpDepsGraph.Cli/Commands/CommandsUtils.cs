@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using Microsoft.Extensions.Logging;
 using CSharpDepsGraph.Transforming;
 using CSharpDepsGraph.Cli.Options;
 
@@ -10,6 +8,11 @@ public static class CommandsUtils
     public static Stream CreateOutputStream(string inputFileName, string? outputFileName, string defaultExtension)
     {
         var fullPath = Path.GetFullPath(outputFileName ?? GetDefaultOutputFileName(inputFileName, defaultExtension));
+        var fillDirectory = Path.GetDirectoryName(fullPath);
+        if (fillDirectory is not null && !Directory.Exists(fillDirectory))
+        {
+            Directory.CreateDirectory(fillDirectory);
+        }
 
         return new FileStream(fullPath, FileMode.Create);
     }
@@ -35,29 +38,5 @@ public static class CommandsUtils
             .WithExportLevel(settings.ExportLevel, false)
             .WithSymbolFilters(settings.NodeFilters)
             .Build();
-    }
-
-    public static async Task ExecuteWithReport(ILogger logger, Func<Task> action)
-    {
-        if (!logger.IsEnabled(LogLevel.Debug))
-        {
-            await action();
-            return;
-        }
-
-        logger.LogDebug("Begin");
-
-        var sw = new Stopwatch();
-
-        sw.Start();
-        var totalMemoryStart = GC.GetTotalMemory(false);
-
-        await action();
-
-        var totalMemoryEnd = GC.GetTotalMemory(false);
-        sw.Stop();
-
-        logger.LogDebug($"Completed in {TimeSpan.FromMilliseconds(sw.ElapsedMilliseconds).TotalSeconds} seconds");
-        logger.LogDebug($"Allocated memory: {totalMemoryEnd - totalMemoryStart:N0}");
     }
 }
