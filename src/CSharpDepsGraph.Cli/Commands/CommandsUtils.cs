@@ -8,10 +8,10 @@ public static class CommandsUtils
     public static Stream CreateOutputStream(string inputFileName, string? outputFileName, string defaultExtension)
     {
         var fullPath = Path.GetFullPath(outputFileName ?? GetDefaultOutputFileName(inputFileName, defaultExtension));
-        var fillDirectory = Path.GetDirectoryName(fullPath);
-        if (fillDirectory is not null && !Directory.Exists(fillDirectory))
+        var fullDirectory = Path.GetDirectoryName(fullPath);
+        if (fullDirectory is not null && !Directory.Exists(fullDirectory))
         {
-            Directory.CreateDirectory(fillDirectory);
+            Directory.CreateDirectory(fullDirectory);
         }
 
         return new FileStream(fullPath, FileMode.Create);

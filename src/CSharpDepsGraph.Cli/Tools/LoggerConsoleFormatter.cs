@@ -66,7 +66,7 @@ public class LoggerConsoleFormatter : Microsoft.Extensions.Logging.Console.Conso
         const string baseName = nameof(CSharpDepsGraph);
 
         var categorySpan = category.AsSpan();
-        if (category.StartsWith(baseName, StringComparison.InvariantCulture) && category.Length > baseName.Length + 1)
+        if (category.StartsWith(baseName, StringComparison.Ordinal) && category.Length > baseName.Length + 1)
         {
             categorySpan = categorySpan.Slice(baseName.Length + 1);
         }
