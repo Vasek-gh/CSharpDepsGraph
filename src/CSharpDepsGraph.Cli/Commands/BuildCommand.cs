@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.Extensions.Logging;
 using CSharpDepsGraph.Building;
 using CSharpDepsGraph.Cli.Options;
+using CSharpDepsGraph.Tools;
 
 namespace CSharpDepsGraph.Cli.Commands;
 
@@ -29,14 +30,13 @@ public sealed class BuildCommand : IRootCommand
 
     public Task Execute(CancellationToken cancellationToken)
     {
-        return CommandsUtils.ExecuteWithReport(_logger, () =>
-        {
-            return DoExecute(cancellationToken);
-        });
+        return DoExecute(cancellationToken);
     }
 
     private async Task DoExecute(CancellationToken cancellationToken)
     {
+        using var loggerScope = _logger.BeginProcessScope();
+
         MSBuildLocator.RegisterDefaults();
 
         using var workspace = CreateWorkspace();

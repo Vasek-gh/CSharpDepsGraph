@@ -5,6 +5,8 @@ using System.CommandLine;
 using Microsoft.Extensions.Logging.Console;
 using System.Text;
 using System.CommandLine.Parsing;
+using CSharpDepsGraph.Tools;
+using CSharpDepsGraph.Cli.Tools;
 
 namespace CSharpDepsGraph.Cli.CommandLine;
 
@@ -39,7 +41,9 @@ internal class CommandRunner<TOptions>
         var commandOptions = _commandOptionsHost.GetValue(parseResult);
 
         using var loggerFactory = CreateLoggerFactory(loggingOptions);
-        var logger = loggerFactory.CreateLogger<Command>();
+        var logger = loggerFactory.CreateLogger<CommandRunner<TOptions>>();
+
+        using var loggerScope = logger.BeginProcessScope();
 
         VerboseRawOptions(logger, parseResult);
         VerboseParsedOptions(
@@ -60,12 +64,9 @@ internal class CommandRunner<TOptions>
         {
             builder.ClearProviders()
                 .SetMinimumLevel(GetLogLevel(loggingOptions.Verbosity))
-                .AddSimpleConsole(options =>
-                {
-                    options.SingleLine = true;
-                    options.IncludeScopes = true;
-                    options.ColorBehavior = LoggerColorBehavior.Enabled;
-                });
+                .AddConsole(o => o.FormatterName = LoggerConsoleFormatter.Id)
+                .AddConsoleFormatter<LoggerConsoleFormatter, ConsoleFormatterOptions>()
+                ;
         });
 
         LogLevel GetLogLevel(Verbosity verbosity)

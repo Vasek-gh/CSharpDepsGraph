@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using CSharpDepsGraph.Export.Json;
 using CSharpDepsGraph.Transforming;
+using CSharpDepsGraph.Tools;
 
 namespace CSharpDepsGraph.Cli.Commands.Export;
 
@@ -24,19 +25,18 @@ public sealed class JsonExportCommand : IGraphCommand
         _options = options;
     }
 
-    public Task Execute(GraphContext graphContext, CancellationToken cancellationToken)
+    public async Task Execute(GraphContext graphContext, CancellationToken cancellationToken)
     {
-        return CommandsUtils.ExecuteWithReport(_logger, async () =>
-        {
-            _logger.LogDebug("Mutation...");
+        using var loggerScope = _logger.BeginProcessScope();
 
-            var graph = _transformer.Execute(graphContext.Graph);
+        _logger.LogDebug("Mutation...");
 
-            _logger.LogDebug("Export...");
+        var graph = _transformer.Execute(graphContext.Graph);
 
-            using var stream = CommandsUtils.CreateOutputStream(graphContext.InputFile, _options.OutputFileName, "json");
+        _logger.LogDebug("Export...");
 
-            await _jsonExport.RunAsync(graph, stream, cancellationToken);
-        });
+        using var stream = CommandsUtils.CreateOutputStream(graphContext.InputFile, _options.OutputFileName, "json");
+
+        await _jsonExport.RunAsync(graph, stream, cancellationToken);
     }
 }

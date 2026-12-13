@@ -4,6 +4,7 @@ using System.Globalization;
 using CSharpDepsGraph.Building.Entities;
 using System.Data;
 using CSharpDepsGraph.Building.Services;
+using CSharpDepsGraph.Tools;
 
 namespace CSharpDepsGraph.Building;
 
@@ -32,7 +33,7 @@ public sealed class GraphBuilder
         _loggerFactory = loggerFactory;
         _cultureInfo = cultureInfo ?? CultureInfo.CurrentCulture;
 
-        _logger = CreateLogger();
+        _logger = _loggerFactory.CreateLogger<GraphBuilder>();
         _metrics = new();
         _generatedCodeDetector = new(options);
 
@@ -52,15 +53,18 @@ public sealed class GraphBuilder
     /// </summary>
     public async Task<IGraph> Run(IEnumerable<Project> projects, CancellationToken cancellationToken)
     {
-        await DoWithMeasurement(_logger, async () =>
-        {
-            foreach (var project in projects)
-            {
-                await HandleProject(project, cancellationToken);
-            }
+        using var loggerScope = _logger.BeginProcessScope();
 
-            await BuildLinks();
-        });
+        _metrics.BeginScope(_logger);
+
+        foreach (var project in projects)
+        {
+            await HandleProject(project, cancellationToken);
+        }
+
+        BuildLinks();
+
+        _metrics.EndScope();
 
         return new Graph()
         {
@@ -69,53 +73,56 @@ public sealed class GraphBuilder
         };
     }
 
-    private Task BuildLinks()
+    private void BuildLinks()
     {
-        var logger = CreateLogger(nameof(LinkBuilder));
-        return DoWithMeasurement(logger, () =>
-        {
-            new LinkBuilder(logger, _graphData, _generatedCodeDetector).Run();
-            return Task.CompletedTask;
-        });
+        new LinkBuilder(
+            _loggerFactory.CreateLogger<LinkBuilder>(),
+            _metrics,
+            _graphData,
+            _generatedCodeDetector
+            )
+            .Run();
+
     }
 
-    private Task HandleProject(Project project, CancellationToken cancellationToken)
+    private async Task HandleProject(Project project, CancellationToken cancellationToken)
     {
         if (!project.SupportsCompilation)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        var logger = CreateLogger(project.Name);
-        return DoWithMeasurement(logger, async () =>
+        using var loggerScope = _logger.BeginProcessScope("Project: {project}", project.Name);
+        _metrics.BeginScope(_logger);
+
+        _logger.LogInformation("Starting analysis...");
+
+        await _generatedCodeDetector.PrepareProjectAsync(project, cancellationToken);
+
+        var projectPath = project.FilePath ?? $"{project.Name}.dll";
+
+        var compilation = await GetCompilation(project, cancellationToken);
+        foreach (var syntaxTree in compilation.SyntaxTrees)
         {
-            await _generatedCodeDetector.PrepareProjectAsync(project, cancellationToken);
-
-            var projectPath = project.FilePath ?? $"{project.Name}.dll";
-
-            var compilation = await GetCompilation(project, logger, cancellationToken);
-            foreach (var syntaxTree in compilation.SyntaxTrees)
+            var generatedFileKind = _generatedCodeDetector.GetFileKind(syntaxTree, cancellationToken);
+            if (generatedFileKind == GeneratedFileKind.Hidden)
             {
-                var generatedFileKind = _generatedCodeDetector.GetFileKind(syntaxTree, cancellationToken);
-                if (generatedFileKind == GeneratedFileKind.Hidden)
-                {
-                    continue;
-                }
-
-                HandleSyntax(
-                    logger,
-                    syntaxTree,
-                    compilation,
-                    generatedFileKind != GeneratedFileKind.None,
-                    projectPath,
-                    cancellationToken
-                );
+                continue;
             }
-        });
+
+            HandleSyntax(
+                syntaxTree,
+                compilation,
+                generatedFileKind != GeneratedFileKind.None,
+                projectPath,
+                cancellationToken
+            );
+        }
+
+        _metrics.EndScope();
     }
 
     private void HandleSyntax(
-        ILogger logger,
         SyntaxTree syntaxTree,
         Compilation compilation,
         bool isGenerated,
@@ -127,7 +134,7 @@ public sealed class GraphBuilder
         var semanticModel = compilation.GetSemanticModel(syntaxTree);
 
         var syntaxVisitor = new SyntaxVisitor(
-            logger,
+            _logger,
             _filter,
             isGenerated,
             projectPath,
@@ -138,27 +145,17 @@ public sealed class GraphBuilder
         syntaxVisitor.Visit(syntaxRoot);
     }
 
-    private async Task<Compilation> GetCompilation(Project project, ILogger logger, CancellationToken cancellationToken)
+    private async Task<Compilation> GetCompilation(Project project, CancellationToken cancellationToken)
     {
         var compilation = await project.GetCompilationAsync(cancellationToken)
             ?? throw new Exception($"Fail to get compilation for project {project.Name}");
 
-        HandleErrors(logger, project, compilation);
+        HandleErrors(project, compilation);
 
         return compilation;
     }
 
-    private Task DoWithMeasurement(ILogger logger, Func<Task> action)
-    {
-        return Utils.LogOperation(logger, "Analysis", async () =>
-        {
-            _metrics.BeginScope(logger);
-            await action();
-            _metrics.EndScope();
-        });
-    }
-
-    private void HandleErrors(ILogger logger, Project project, Compilation compilation)
+    private void HandleErrors(Project project, Compilation compilation)
     {
         var diagErrors = compilation.GetDiagnostics()
             .Where(m => m.Severity == DiagnosticSeverity.Error)
@@ -171,11 +168,11 @@ public sealed class GraphBuilder
 
         foreach (var error in diagErrors)
         {
-            logger.LogError(GetDiagMessage(error));
+            _logger.LogError(GetDiagMessage(error));
         }
 
         var fatalMessage = $"Project {Path.GetFileName(project.FilePath)} has errors, build break";
-        logger.LogCritical(fatalMessage);
+        _logger.LogCritical(fatalMessage);
 
         throw new CSharpDepsGraphException(fatalMessage);
     }
@@ -188,10 +185,5 @@ public sealed class GraphBuilder
         var path = span.Path;
 
         return $"{path}:{line}:{column} {diagnostic.GetMessage(_cultureInfo)}";
-    }
-
-    private ILogger CreateLogger(string? category = null)
-    {
-        return Utils.CreateLogger<GraphBuilder>(_loggerFactory, category);
     }
 }

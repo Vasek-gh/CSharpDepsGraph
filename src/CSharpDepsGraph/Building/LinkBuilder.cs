@@ -1,5 +1,6 @@
 using CSharpDepsGraph.Building.Entities;
 using CSharpDepsGraph.Building.Services;
+using CSharpDepsGraph.Tools;
 using Microsoft.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using System.Collections.Immutable;
@@ -9,17 +10,20 @@ namespace CSharpDepsGraph.Building;
 internal class LinkBuilder
 {
     private readonly ILogger _logger;
+    private readonly Metrics _metrics;
     private readonly BuildingData _graphData;
     private readonly GeneratedCodeDetector _generatedCodeDetector;
     private readonly Dictionary<string, ExternalNodeSyntaxLink> _assemblyLinksCache;
 
     public LinkBuilder(
         ILogger logger,
+        Metrics metrics,
         BuildingData graphData,
         GeneratedCodeDetector generatedCodeDetector
         )
     {
         _logger = logger;
+        _metrics = metrics;
         _graphData = graphData;
         _generatedCodeDetector = generatedCodeDetector;
         _assemblyLinksCache = new();
@@ -27,10 +31,18 @@ internal class LinkBuilder
 
     public void Run()
     {
+        using var loggerScope = _logger.BeginProcessScope();
+
+        _metrics.BeginScope(_logger);
+
+        _logger.LogInformation("Run");
+
         VisitNodes(_graphData.Root, n =>
         {
             HandleNode(n);
         });
+
+        _metrics.EndScope();
     }
 
     private void HandleNode(Node node)

@@ -6,9 +6,11 @@
 .vs/
 .vscode/
 .out/
+.dbg/
 
 TestResults/
 
+*.log
 *.dmp
 *.txt
 *.dot
