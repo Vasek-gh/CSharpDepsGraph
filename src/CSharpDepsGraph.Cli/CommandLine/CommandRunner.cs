@@ -41,7 +41,7 @@ internal class CommandRunner<TOptions>
         var commandOptions = _commandOptionsHost.GetValue(parseResult);
 
         using var loggerFactory = CreateLoggerFactory(loggingOptions);
-        var logger = loggerFactory.CreateLogger(nameof(CommandRunner<>));
+        var logger = loggerFactory.CreateLogger<CommandRunner<TOptions>>();
 
         using var loggerScope = logger.BeginProcessScope();
 

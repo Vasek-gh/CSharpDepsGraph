@@ -3,8 +3,14 @@ using System.Diagnostics;
 
 namespace CSharpDepsGraph.Tools;
 
-public static class Logging
+/// <summary>
+/// Extension for <see cref="ILogger"/>
+/// </summary>
+public static class LoggerExtensions
 {
+    /// <summary>
+    /// Beginning scope with finalization message on dispose
+    /// </summary>
     public static IDisposable BeginProcessScope(
         this ILogger logger
         )
@@ -12,6 +18,9 @@ public static class Logging
         return new ProcessFinalizer(logger, null, null);
     }
 
+    /// <summary>
+    /// Beginning scope(with scope vars) with finalization message on dispose
+    /// </summary>
     public static IDisposable BeginProcessScope(
         this ILogger logger,
         string messageFormat,
