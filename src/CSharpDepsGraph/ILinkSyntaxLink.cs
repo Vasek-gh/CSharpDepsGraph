@@ -13,7 +13,7 @@ public interface ILinkSyntaxLink
     SyntaxNode Syntax { get; init; }
 
     /// <summary>
-    /// Location kind of syntax
+    /// Location kind of syntax(todo kill)
     /// </summary>
     LocationKind LocationKind { get; init; }
 }

@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.Logging;
 
-namespace CSharpDepsGraph.Building;
+namespace CSharpDepsGraph.Building.Parsing;
 
 internal class SyntaxVisitor : CSharpSyntaxWalker
 {

@@ -5,6 +5,7 @@ using CSharpDepsGraph.Building.Entities;
 using System.Data;
 using CSharpDepsGraph.Building.Services;
 using CSharpDepsGraph.Tools;
+using CSharpDepsGraph.Building.Parsing;
 
 namespace CSharpDepsGraph.Building;
 
